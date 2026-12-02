@@ -1,0 +1,30 @@
+name: Daily Sync Upstream Data
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout my repo
+        uses: actions/checkout@v4
+
+      - name: Fetch and sync data from upstream
+        run: |
+          git fetch https://github.com/Xiaobei09/proxyip.git main
+          git checkout FETCH_HEAD -- data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: daily sync $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          fi
