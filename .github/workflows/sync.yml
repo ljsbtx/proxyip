@@ -8,23 +8,15 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: daily-sync-upstream
-  cancel-in-progress: false
-
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout my repo
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Fetch and sync data from upstream
         run: |
-          git fetch origin main
-          git checkout -B main origin/main
           git fetch --depth=1 https://github.com/Xiaobei09/proxyip.git main
           rm -rf data
           git checkout FETCH_HEAD -- data
@@ -32,9 +24,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f data
           if git diff --cached --quiet; then
-            echo "No file changes, creating empty commit."
-            git commit --allow-empty -m "chore: daily sync $(date -u +'%Y-%m-%d %H:%M UTC') (no changes)"
+            LAST_TS=$(git log -1 --format=%ct 2>/dev/null || echo 0)
+            NOW_TS=$(date +%s)
+            if [ $((NOW_TS - LAST_TS)) -ge 2592000 ]; then
+              git commit --allow-empty -m "chore: keep schedule active $(date -u +'%Y-%m-%d')"
+              git push
+            else
+              echo "No changes to commit."
+            fi
           else
             git commit -m "chore: daily sync $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
           fi
-          git push origin main
